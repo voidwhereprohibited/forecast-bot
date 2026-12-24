@@ -28,6 +28,7 @@ jobs:
           print('pages read', sum(bool(read_page(r['url'])) for r in found[:5]))
           assert found"
       - name: Ask each free model one question
+        if: github.event_name == 'workflow_dispatch'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
