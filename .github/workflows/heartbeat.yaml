@@ -1,0 +1,19 @@
+name: Weekly note
+# GitHub switches off scheduled jobs after 60 quiet days. A season lasts longer.
+on:
+  schedule:
+    - cron: "20 5 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  note:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          date -u +"Last weekly check: %Y-%m-%d" > STATUS.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add STATUS.md
+          git diff --cached --quiet || (git commit -m "Weekly note" && git push)
