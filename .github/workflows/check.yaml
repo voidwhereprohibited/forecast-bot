@@ -27,3 +27,21 @@ jobs:
           print('results', len(found))
           print('pages read', sum(bool(read_page(r['url'])) for r in found[:5]))
           assert found"
+      - name: Ask each free model one question
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          [ -n "$GEMINI_API_KEY" ] || exit 0
+          uv run --no-sync python -c "
+          import asyncio, pool
+          seen = pool.available_models()
+          for name in pool.STRONG + pool.LIGHT:
+              if name not in seen:
+                  print('MODEL', name, 'not listed'); continue
+              try:
+                  answer = asyncio.run(pool.FreePool([name]).invoke('Reply with the word ready.'))
+                  print('MODEL', name, 'ok' if answer else 'empty')
+              except Exception as error:
+                  print('MODEL', name, 'failed', type(error.__cause__ or error).__name__)
+              pool._locks.clear()
+          print('LISTED', sorted(m for m in seen if m.startswith('gemini') and 'flash' in m or 'hydrogen' in m))"
