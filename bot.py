@@ -10,6 +10,7 @@ import asyncio
 import logging
 import os
 import sys
+import time
 
 from forecasting_tools import ApiFilter, MetaculusClient, MetaculusQuestion
 
@@ -92,13 +93,17 @@ async def run(test: bool) -> int:
         bot = bot or make_bot(publish=True)
         bot.skip_previously_forecasted_questions = not test
         for question in questions:
+            began = time.monotonic()
             try:
                 await bot.forecast_question(question)
                 made += 1
+                print(f"One forecast posted in {time.monotonic() - began:.0f}s", flush=True)
             except Exception as error:
                 failed += 1
                 print(f"::warning::One question failed: {type(error).__name__}")
+    average = {m: round(pool.seconds[m] / n) for m, n in pool.calls.items()}
     print(f"Done. Forecasts posted: {made}. Failed: {failed}. Calls: {pool.calls}")
+    print(f"Average seconds per call: {average}")
     return made
 
 

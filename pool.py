@@ -18,6 +18,7 @@ _locks: dict[str, asyncio.Lock] = {}
 _last_call: dict[str, float] = {}
 _failures: dict[str, int] = {}
 calls: dict[str, int] = {}
+seconds: dict[str, float] = {}
 
 
 def available_models() -> set[str]:
@@ -59,12 +60,15 @@ class FreePool(GeneralLlm):
                     if wait > 0:
                         await asyncio.sleep(wait)
                     _last_call[name] = time.monotonic()
+                began = time.monotonic()
                 answer = await self._members[name].invoke(prompt, system_prompt)
+                seconds[name] = seconds.get(name, 0) + time.monotonic() - began
                 calls[name] = calls.get(name, 0) + 1
                 _failures[name] = 0
                 return answer
             except Exception as error:
                 last_error = error
                 _failures[name] = _failures.get(name, 0) + 1
-                logger.warning("%s failed: %s", name, type(error).__name__)
+                reason = " ".join(str(error).split())[:160]
+                print(f"{name} failed: {type(error).__name__}: {reason}", flush=True)
         raise RuntimeError("No free model could answer") from last_error
