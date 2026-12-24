@@ -8,7 +8,7 @@ on:
         type: boolean
         default: false
   schedule:
-    - cron: "11,41 * * * *"
+    - cron: "8,23,38,53 * * * *"
 
 permissions:
   contents: read
