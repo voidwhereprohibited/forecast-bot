@@ -1,0 +1,41 @@
+name: Starter
+# Questions stay open for only 3 hours, and GitHub's own timer leaves gaps of
+# 4 to 7. This waits an hour, starts Forecast, then starts itself again.
+# The wait is the "pause" environment's wait timer, so no machine sits idle.
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+concurrency:
+  group: starter
+  cancel-in-progress: false
+
+jobs:
+  note_time:
+    runs-on: ubuntu-latest
+    outputs:
+      began: ${{ steps.now.outputs.began }}
+    steps:
+      - id: now
+        run: echo "began=$(date +%s)" >> "$GITHUB_OUTPUT"
+
+  go:
+    needs: note_time
+    runs-on: ubuntu-latest
+    environment: pause
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Stop if the wait timer is missing
+        run: |
+          waited=$(( $(date +%s) - ${{ needs.note_time.outputs.began }} ))
+          echo "Waited $waited seconds"
+          if [ "$waited" -lt 1200 ]; then
+            echo "The pause environment has no wait timer. Stopping so this can't loop."
+            exit 1
+          fi
+      - run: gh workflow run forecast.yaml --ref main
+      - run: gh workflow run starter.yaml --ref main
