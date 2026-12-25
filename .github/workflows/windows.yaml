@@ -1,0 +1,29 @@
+name: Question windows
+# Measures how long finished questions stayed open. Reads times only.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      METACULUS_TOKEN: ${{ secrets.METACULUS_TOKEN }}
+    steps:
+      - run: |
+          python3 - <<'PY'
+          import json, os, statistics, urllib.request
+          from datetime import datetime, timezone
+          def day(s): return datetime.fromisoformat(s.replace("Z", "+00:00"))
+          for t in ["33121", "minibench"]:
+              for status in ["resolved", "closed", "open", "upcoming"]:
+                  url = f"https://www.metaculus.com/api/posts/?tournaments={t}&statuses={status}&limit=100&order_by=-published_at"
+                  req = urllib.request.Request(url, headers={"Authorization": "Token " + os.environ["METACULUS_TOKEN"], "User-Agent": "forecasting-bot/1.0"})
+                  try: posts = json.load(urllib.request.urlopen(req, timeout=60))["results"]
+                  except Exception as e: print(t, status, type(e).__name__, getattr(e, "code", "")); continue
+                  rows = [(day(q["open_time"]), day(q["scheduled_close_time"])) for p in posts if (q := p.get("question")) and q.get("open_time") and q.get("scheduled_close_time")]
+                  hours = sorted((c - o).total_seconds() / 3600 for o, c in rows)
+                  if hours: print(t, status, len(hours), "hours open: min %.1f median %.1f max %.1f" % (hours[0], statistics.median(hours), hours[-1]), "last opened", max(o for o, _ in rows).date())
+                  else: print(t, status, 0)
+          PY
